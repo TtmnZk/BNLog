@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BN log</title>
+    <link rel="icon" type="image/svg+xml" href="/icon/favicon.svg?v=23">
+    <link rel="shortcut icon" href="/icon/favicon.svg?v=23">
+    <link rel="apple-touch-icon" href="/icon/favicon.svg?v=23">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Outfit:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+    <style>.icon-sprite{display:none!important}.logo-default{width:24px;height:24px;display:block}</style>
+    <script>
+      // 默认深色 + Endfield 风格；读取上次选择并同步输出唯一渲染阻塞样式表，彻底消除首帧/刷新时的黑色圆环闪烁
+      (function () {
+        var t = 'dark';
+        var st = 'endfield';
+        try {
+          var s = localStorage.getItem('theme');
+          if (s === 'light' || s === 'dark' || s === 'auto') t = s;
+          var uiStyle = localStorage.getItem('ui_style');
+          if (uiStyle === 'classic' || uiStyle === 'endfield') st = uiStyle;
+          var a = localStorage.getItem('accent');
+          var rx = st === 'classic'
+            ? /^(blue|violet|teal|green|amber|rose)$/
+            : /^(yellow|green|ice|fire|nature|magenta)$/;
+          document.documentElement.dataset.style = st;
+          document.documentElement.dataset.accent = rx.test(a || '') ? a : (st === 'classic' ? 'blue' : 'yellow');
+        } catch (e) {}
+        if (t === 'auto') {
+          try {
+            t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          } catch (e) { t = 'dark'; }
+        }
+        document.documentElement.dataset.theme = t;
+        var endUrl = '/styles.css?v=__BUILD__';
+        var clsUrl = '/styles-classic.css?v=__BUILD__';
+        var href = st === 'classic' ? clsUrl : endUrl;
+        document.write('<link id="themeStylesheet" rel="stylesheet" href="' + href + '" data-endfield="' + endUrl + '" data-classic="' + clsUrl + '">');
+      })();
+    </script>
+    <noscript><link rel="stylesheet" href="/styles.css?v=__BUILD__"></noscript>
+  </head>
+  <body>
+  <svg class="icon-sprite" style="display:none" aria-hidden="true"><symbol id="osuLogo" viewBox="0 0 350 350" fill="currentColor"><path d="M100.1,206.4c-4.7,0-8.8-0.8-12.3-2.3s-6.4-3.7-8.6-6.4 c-2.3-2.7-4-5.9-5.2-9.6c-1.2-3.7-1.7-7.6-1.7-11.9c0-4.3,0.6-8.3,1.7-12c1.2-3.7,2.9-7,5.2-9.7c2.3-2.7,5.2-4.9,8.6-6.5 s7.6-2.4,12.3-2.4c4.7,0,8.8,0.8,12.3,2.4c3.5,1.6,6.4,3.7,8.8,6.5c2.3,2.7,4,6,5.2,9.7c1.1,3.7,1.7,7.7,1.7,12 c0,4.3-0.6,8.2-1.7,11.9c-1.1,3.7-2.8,6.9-5.2,9.6c-2.3,2.7-5.2,4.9-8.8,6.4C109,205.7,104.8,206.4,100.1,206.4z M100.1,194.3 c4.2,0,7.2-1.6,9-4.7c1.8-3.1,2.7-7.6,2.7-13.4c0-5.8-0.9-10.3-2.7-13.4c-1.8-3.1-4.8-4.7-9-4.7c-4.1,0-7.1,1.6-8.9,4.7 c-1.8,3.1-2.7,7.6-2.7,13.4c0,5.8,0.9,10.3,2.7,13.4C93,192.8,96,194.3,100.1,194.3z M151.9,179.8c-4.2-1.2-7.5-3-9.8-5.3 c-2.4-2.4-3.5-5.9-3.5-10.6c0-5.7,2-10.1,6.1-13.4c4.1-3.2,9.6-4.8,16.7-4.8c2.9,0,5.8,0.3,8.6,0.8c2.8,0.5,5.7,1.3,8.6,2.4 c-0.2,1.9-0.5,4-1.1,6.1c-0.6,2.1-1.3,3.9-2.1,5.5c-1.8-0.7-3.8-1.4-5.9-2c-2.2-0.6-4.5-0.8-6.8-0.8c-2.5,0-4.5,0.4-5.9,1.2 c-1.4,0.8-2.1,2-2.1,3.8c0,1.6,0.5,2.8,1.5,3.5c1,0.7,2.4,1.3,4.3,1.9l6.4,1.9c2.1,0.6,4,1.3,5.7,2.2c1.7,0.9,3.1,1.9,4.3,3.2 c1.2,1.3,2.1,2.8,2.8,4.7c0.7,1.9,1,4.2,1,6.8c0,2.8-0.6,5.3-1.7,7.7c-1.2,2.4-2.8,4.5-5,6.2c-2.2,1.8-4.9,3.1-8,4.2 c-3.1,1-6.7,1.5-10.7,1.5c-1.8,0-3.4-0.1-4.9-0.2c-1.5-0.1-2.9-0.3-4.3-0.6c-1.4-0.3-2.7-0.6-4.1-1c-1.3-0.4-2.8-0.9-4.4-1.5 c0.1-2,0.5-4.1,1.1-6.1c0.6-2.1,1.3-4.1,2.2-6c2.5,1,4.8,1.7,7,2.2c2.2,0.5,4.5,0.7,6.9,0.7c1,0,2.2-0.1,3.4-0.3 c1.2-0.2,2.4-0.5,3.4-1c1-0.5,1.9-1.1,2.6-1.9c0.7-0.8,1.1-1.8,1.1-3.1c0-1.8-0.5-3.1-1.6-3.9c-1.1-0.8-2.6-1.5-4.5-2.1L151.9,179.8 z M191.2,147.1c2.7-0.4,5.3-0.7,8-0.7c2.6,0,5.3,0.2,8,0.7v30.7c0,3.1,0.2,5.6,0.7,7.6c0.5,2,1.2,3.6,2.2,4.7c1,1.2,2.3,2,3.8,2.5 c1.5,0.5,3.3,0.7,5.3,0.7c2.8,0,5.1-0.3,7-0.8v-45.4c2.7-0.4,5.3-0.7,7.9-0.7c2.6,0,5.3,0.2,8,0.7v55.8c-2.4,0.8-5.6,1.6-9.5,2.4 c-3.9,0.8-8,1.2-12.3,1.2c-3.8,0-7.5-0.3-11-0.9c-3.5-0.6-6.6-1.9-9.3-3.8c-2.7-1.9-4.8-4.8-6.3-8.5c-1.6-3.7-2.4-8.7-2.4-14.9 V147.1z M257.1,205.1c-0.4-2.8-0.7-5.5-0.7-8.2c0-2.7,0.2-5.5,0.7-8.3c2.8-0.4,5.5-0.7,8.2-0.7c2.7,0,5.5,0.2,8.3,0.7 c0.4,2.8,0.7,5.6,0.7,8.2c0,2.8-0.2,5.5-0.7,8.3c-2.8,0.4-5.6,0.7-8.2,0.7C262.6,205.7,259.9,205.5,257.1,205.1z M256.7,124.4 c2.9-0.4,5.8-0.7,8.6-0.7c2.9,0,5.8,0.2,8.8,0.7l-1.1,54.9c-2.6,0.4-5.1,0.7-7.5,0.7c-2.5,0-5.1-0.2-7.6-0.7L256.7,124.4z"/><path d="M175,25C92.2,25,25,92.2,25,175c0,82.8,67.2,150,150,150c82.8,0,150-67.2,150-150 C325,92.2,257.8,25,175,25z M175,310c-74.6,0-135-60.4-135-135c0-74.6,60.4-135,135-135s135,60.4,135,135 C310,249.6,249.6,310,175,310z"/></symbol></svg>
+    <div class="bg-anim" id="bgAnim" aria-hidden="true"></div>
+    <div class="bg-overlay" id="bgOverlay"></div>
+
+    <div class="app-container">
+
+      <aside class="sidebar" id="sidebar">
+        <button class="sidebar-toggle-btn" id="sidebarToggle" onclick="Actions.toggleSidebar()" title="Collapse / expand sidebar" aria-label="Collapse or expand sidebar">
+          <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg>
+        </button>
+        <div class="sidebar-inner">
+          <div class="sidebar-header">
+            <div class="logo">
+              <span class="logo-mark" id="logoMark" title="BN log">
+                <svg class="logo-default" width="24" height="24" viewBox="0 0 350 350" aria-hidden="true"><use href="#osuLogo"/></svg>
+                <img class="logo-custom" id="logoCustom" alt="" hidden>
+              </span>
+              <span class="site-title" id="siteTitle" ondblclick="Actions.inlineRenameSiteTitle(this)"><em>BN</em> log</span>
+            </div>
+            <div id="userInfo" class="user-badge">Loading…</div>
+          </div>
+
+          <div class="inbox-container">
+            <div class="inbox-title">
+              <span class="inbox-title-left"><span>Inbox</span><span class="inbox-count" id="count-Inbox">0</span></span>
+              <select id="inboxGroupSel" class="inbox-group-sel" aria-label="Group Inbox cards" onchange="Actions.setInboxGroup(this.value)">
+                <option value="newest">Latest</option>
+                <option value="status">By Status</option>
+                <option value="bn">By 2nd BN</option>
+                <option value="star">By Star ★</option>
+              </select>
+            </div>
+            <div class="column-content" id="col-Inbox" data-colid="Inbox" ondrop="DragDrop.drop(event)" ondragover="DragDrop.allowDrop(event)"></div>
+          </div>
+
+          <div class="settings-area admin-only">
+            <button class="btn-settings" onclick="Actions.openBgModal()">
+              <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h8.5M15 7.5h5M4 16.5h4M10.5 16.5h9.5"/><circle cx="13.8" cy="7.5" r="2"/><circle cx="8.3" cy="16.5" r="2"/></svg>
+              <span>Global Settings</span>
+            </button>
+            <div class="side-stamp"><span class="bar"></span><span>BN // 88C1</span></div>
+          </div>
+        </div>
+      </aside>
+      <div class="sidebar-scrim" id="sidebarScrim" onclick="Actions.toggleSidebar(true)" aria-hidden="true"></div>
+
+      <main class="main-content">
+        <header>
+          <button class="nav-toggle" id="navToggle" type="button" aria-label="Open sidebar" title="Inbox & settings" onclick="Actions.toggleNav()">
+            <svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></svg>
+          </button>
+          <input type="text" id="urlInput" placeholder="Paste osu! beatmap URL or search..." autocomplete="off">
+
+          <button class="btn-primary admin-only" id="addBtn" onclick="Actions.addCard()">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>
+            <span>Add Request</span>
+          </button>
+
+          <button class="btn-primary mapper-only" id="mapperRequestBtn" type="button" onclick="Actions.openRequestEntry()">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>
+            <span>Special Form</span>
+          </button>
+
+          <button class="btn-icon admin-only" id="btnSyncAll" onclick="Actions.handleSyncAll()" title="Update Metadata">
+            <svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.5 5.5v5h-5"/><path d="M3.5 18.5v-5h5"/>
+              <path d="M4.9 9.6A8 8 0 0 1 18.3 6.9l2.2 3.6"/>
+              <path d="M19.1 14.4A8 8 0 0 1 5.7 17.1l-2.2-3.6"/>
+            </svg>
+          </button>
+
+          <div class="loader" id="loader"></div>
+
+          <button class="btn-icon admin-only" id="btnTidy" onclick="Actions.tidyWindows()" title="Align window margins">
+            <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4v16"/>
+              <rect x="8" y="5.5" width="12" height="4.5" rx="1"/>
+              <rect x="8" y="14" width="8" height="4.5" rx="1"/>
+            </svg>
+          </button>
+
+          <button class="btn-style-toggle" id="btnStyleToggle" type="button" onclick="Actions.toggleUiStyle()" title="Switch UI style (Endfield / Classic)" aria-label="Switch UI style">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5l8 4.5 8-4.5"/></svg>
+            <span class="style-toggle-label" id="styleToggleLabel">Endfield</span>
+          </button>
+
+          <div class="view-toggles">
+            <button class="btn-icon-toggle active" id="btnViewGrid" onclick="Actions.switchView('grid')" title="Grid view">
+              <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>
+                <rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/>
+              </svg>
+            </button>
+            <button class="btn-icon-toggle" id="btnViewList" onclick="Actions.switchView('list')" title="List view">
+              <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12"/>
+                <circle cx="4.2" cy="6.5" r="1.3" fill="currentColor" stroke="none"/>
+                <circle cx="4.2" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+                <circle cx="4.2" cy="17.5" r="1.3" fill="currentColor" stroke="none"/>
+              </svg>
+            </button>
+            <button class="btn-icon-toggle admin-only req-toggle-btn" id="btnViewRequests" onclick="Actions.switchView('requests')" title="Pending requests">
+              <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 13V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5V13"/>
+                <path d="M3.5 13h5l1.6 2.6h3.8L15.5 13h5v4.5a2.5 2.5 0 0 1-2.5 2.5h-12a2.5 2.5 0 0 1-2.5-2.5V13z"/>
+              </svg>
+              <span class="req-badge" id="pendingReqBadge" hidden>0</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="hdr-rule" aria-hidden="true"></div>
+
+        <div class="board-scroll" id="board"></div>
+      </main>
+    </div>
+
+    <!-- ================= 外观 / 导入 ================= -->
+    <div class="modal-overlay" id="bgModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bgModalTitle">
+        <div class="modal-head">
+          <h2 id="bgModalTitle">Settings</h2>
+          <button class="modal-close" onclick="Actions.closeModal('bgModal')" title="Close" aria-label="Close">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+
+        <div class="settings-tabs" role="tablist">
+          <button class="settings-tab active" role="tab" aria-selected="true" data-tab="appearance" onclick="Actions.setSettingsTab('appearance')">Appearance</button>
+          <button class="settings-tab" role="tab" aria-selected="false" data-tab="data" onclick="Actions.setSettingsTab('data')">Data</button>
+        </div>
+
+        <div class="settings-panel active" id="panel-appearance" role="tabpanel">
+
+        <div class="form-group">
+          <label>Background</label>
+          <div class="bg-grid" id="bgGrid"></div>
+          <div class="bg-note">
+            <svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.9" r="1" fill="currentColor" stroke="none"/></svg>
+            <span>Bundled with the app — no external image host needed.</span>
+          </div>
+        </div>
+        <div class="form-group bg-dep">
+          <label>Blur Intensity</label>
+          <div class="range-row">
+            <input type="range" id="bgBlurInput" class="range-control" min="0" max="50" step="1" oninput="View.previewBgSettings()">
+            <output class="range-value" id="bgBlurValue" for="bgBlurInput">0 px</output>
+          </div>
+        </div>
+        <div class="form-group bg-dep">
+          <label>Dim</label>
+          <div class="range-row">
+            <input type="range" id="bgDimInput" class="range-control" min="20" max="96" step="1" oninput="View.previewBgSettings()">
+            <output class="range-value" id="bgDimValue" for="bgDimInput">0%</output>
+          </div>
+        </div>
+        <div class="form-group form-row bg-dep">
+          <div class="form-col">
+            <label>Position</label>
+            <select id="bgPosInput" class="form-control" onchange="View.previewBgSettings()">
+              <option value="center">Center</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="left">Left</option><option value="right">Right</option>
+            </select>
+          </div>
+          <div class="form-col">
+            <label>Size</label>
+            <select id="bgSizeInput" class="form-control" onchange="View.previewBgSettings()">
+              <option value="cover">Cover</option><option value="contain">Contain</option><option value="auto">Auto</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Style</label>
+          <div class="theme-switch" id="styleSwitch">
+            <button type="button" data-style="endfield" onclick="Actions.setUiStyle('endfield')"><span>Endfield</span></button>
+            <button type="button" data-style="classic" onclick="Actions.setUiStyle('classic')"><span>Classic</span></button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Theme</label>
+          <div class="theme-switch" id="themeSwitch">
+            <button data-theme="dark" onclick="Actions.setTheme('dark')">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.8A8.6 8.6 0 0 1 9.2 3.5a8.6 8.6 0 1 0 11.3 11.3z"/></svg>
+              <span>Dark</span>
+            </button>
+            <button data-theme="light" onclick="Actions.setTheme('light')">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3.4v2.2M12 18.4v2.2M3.4 12h2.2M18.4 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/></svg>
+              <span>Light</span>
+            </button>
+            <button data-theme="auto" onclick="Actions.setTheme('auto')" title="Match system appearance">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>
+              <span>Auto</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Signal Accent</label>
+          <div class="accent-swatches" id="accentSwatches">
+            <button class="accent-dot" data-accent="yellow" style="--c:#fffa00" title="Signal Yellow (Endfield)" onclick="Actions.setAccent('yellow')"></button>
+            <button class="accent-dot" data-accent="green" style="--c:#00ffa2" title="Accent Green" onclick="Actions.setAccent('green')"></button>
+            <button class="accent-dot" data-accent="ice" style="--c:#20c0d0" title="Ice Cyan" onclick="Actions.setAccent('ice')"></button>
+            <button class="accent-dot" data-accent="fire" style="--c:#f86038" title="Fire Orange" onclick="Actions.setAccent('fire')"></button>
+            <button class="accent-dot" data-accent="nature" style="--c:#c0e050" title="Nature Lime" onclick="Actions.setAccent('nature')"></button>
+            <button class="accent-dot" data-accent="magenta" style="--c:#ff1aac" title="Signal Magenta" onclick="Actions.setAccent('magenta')"></button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>App Icon</label>
+          <div class="icon-row">
+            <span class="logo-mark icon-preview" id="iconPreview">
+              <svg class="logo-default" width="24" height="24" viewBox="0 0 350 350" aria-hidden="true"><use href="#osuLogo"/></svg>
+              <img class="logo-custom" id="iconPreviewImg" alt="" hidden>
+            </span>
+            <button type="button" class="btn-text" onclick="document.getElementById('iconFile').click()">Upload Image</button>
+            <button type="button" class="btn-text" onclick="Actions.resetIcon()">Use osu!</button>
+            <input type="file" id="iconFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="Actions.pickIcon(this)">
+          </div>
+          <p class="field-hint">Leave empty to use the built-in osu! icon (follows light/dark). Uploads are scaled to 96×96 and saved in settings.</p>
+        </div>
+
+        <hr>
+
+        <details class="settings-group">
+          <summary>
+            <span>Custom Image URL</span>
+            <svg class="ico summary-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>
+          </summary>
+          <div class="settings-content">
+            <p>Leave empty to follow the active style's default background (Endfield / Classic), or pick None above.</p>
+            <input type="text" id="bgUrlInput" class="form-control" placeholder="/bg/dusk.jpg or https://..." oninput="View.previewBgSettings()">
+          </div>
+        </details>
+        </div><!-- /panel-appearance -->
+
+        <div class="settings-panel" id="panel-data" role="tabpanel">
+        <div class="settings-forms-card" id="settingsFormsCard">
+          <div class="settings-forms-meta">
+            <strong>Special Request Forms</strong>
+            <small id="settingsFormsSummary">Create link-only mapper request channels with custom banners &amp; rules.</small>
+          </div>
+          <button type="button" class="btn-secondary settings-forms-btn" onclick="Actions.closeModal('bgModal'); Actions.openRequestFormsModal()">Manage Forms</button>
+        </div>
+
+        <details class="settings-group" id="trashGroup" ontoggle="if(this.open) Actions.loadTrash()">
+          <summary>
+            <span>Trash <em class="trash-badge" id="trashCountBadge"></em></span>
+            <svg class="ico summary-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>
+          </summary>
+          <div class="settings-content">
+            <p>Deleted maps stay here until you restore or permanently remove them.</p>
+            <div id="trashList" class="trash-list"></div>
+            <button type="button" class="btn-text trash-purge-btn" id="btnPurgeTrash" onclick="Actions.purgeAllTrash()" hidden>Empty Trash</button>
+          </div>
+        </details>
+
+        <details class="settings-group">
+          <summary>
+            <span>Import Past Nominations</span>
+            <svg class="ico summary-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>
+          </summary>
+          <div class="settings-content">
+            <p>Scan your osu! profile for ranked / nominated maps.</p>
+
+            <div id="authSection" class="auth-section">
+              <div id="authBtnGroup">
+                <button class="btn-primary btn-osu" onclick="API.handleOsuAuth()">
+                  <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5h5v5M19.5 4.5L10.5 13.5"/><path d="M18.5 13.5v5a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5V7A1.5 1.5 0 0 1 5.5 5.5h5"/></svg>
+                  <span>Connect osu! Account</span>
+                </button>
+              </div>
+              <div id="userInfoGroup" class="auth-user">
+                <svg class="ico auth-avatar" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5.5 20c0-3.4 2.9-5.8 6.5-5.8s6.5 2.4 6.5 5.8"/></svg>
+                <span id="linkedUserName" class="auth-name">-</span>
+                <span class="auth-unlink" onclick="API.handleUnlink()">Unlink</span>
+              </div>
+            </div>
+
+            <button class="btn-primary btn-block" id="btnStartImport" onclick="API.handleHistoryImport()" disabled>Start Scan</button>
+            <div id="importLog" class="import-log-box" style="display:none;"></div>
+          </div>
+        </details>
+        </div><!-- /panel-data -->
+
+        <div class="modal-actions">
+          <button onclick="Actions.closeModal('bgModal')" class="btn-text">Cancel</button>
+          <button onclick="Actions.saveBg()" class="btn-primary">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 状态标签 ================= -->
+    <div class="modal-overlay" id="tagEditorModal">
+      <div class="modal">
+        <div class="modal-head">
+          <h2>Manage Status Tags</h2>
+          <button class="modal-close" onclick="Actions.closeModal('tagEditorModal')" title="Close" aria-label="Close">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+        <p class="modal-hint">Tap a circle to pick the color — it drives the status pill on every card.</p>
+        <div id="tagListContainer" class="tag-list"></div>
+        <button onclick="Actions.addNewTagRow()" class="btn-dashed">
+          <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>
+          <span>Add New Tag</span>
+        </button>
+        <div class="modal-actions">
+          <button onclick="Actions.closeModal('tagEditorModal')" class="btn-text">Cancel</button>
+          <button onclick="Actions.saveTagConfig()" class="btn-primary">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 详情 ================= -->
+    <div class="detail-modal-overlay" id="detailModal" onclick="Actions.closeDetailModal(event)">
+      <div class="detail-card" role="dialog" aria-modal="true" aria-label="Map detail" onclick="event.stopPropagation()">
+
+        <div class="detail-top-actions">
+          <div class="detail-nav-group">
+            <button type="button" class="detail-top-btn" id="detailPrevBtn" onclick="Actions.stepDetail(-1)" title="Previous map (←)" aria-label="Previous map">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg>
+            </button>
+            <span class="detail-nav-pos" id="detailPos"></span>
+            <button type="button" class="detail-top-btn" id="detailNextBtn" onclick="Actions.stepDetail(1)" title="Next map (→)" aria-label="Next map">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+          <button type="button" class="detail-top-btn admin-only" id="detailSyncBtn" onclick="Actions.syncDetailCard()" title="Refresh metadata from osu!" aria-label="Refresh metadata">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 5.5v5h-5"/><path d="M3.5 18.5v-5h5"/><path d="M4.9 9.6A8 8 0 0 1 18.3 6.9l2.2 3.6"/><path d="M19.1 14.4A8 8 0 0 1 5.7 17.1l-2.2-3.6"/></svg>
+          </button>
+          <a class="detail-top-btn" id="detailDirectBtn" href="#" title="Open in osu!direct" aria-label="Open in osu!direct">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v11M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg>
+          </a>
+          <button type="button" class="detail-top-btn" id="detailCopyBtn" onclick="Actions.copyDetailLink()" title="Copy beatmap link" aria-label="Copy link">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button type="button" class="btn-close-detail" onclick="Actions.closeDetailModal()" title="Close (Esc)" aria-label="Close">
+            <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+
+        <div class="detail-header" id="detailCover">
+          <div class="detail-header-content">
+            <div class="detail-title-group">
+              <div class="detail-title" id="detailTitle">Loading...</div>
+              <div class="detail-subtitle">
+                Mapped by <span id="detailHost" class="host-highlight">Unknown</span>
+              </div>
+            </div>
+
+            <div class="detail-meta-row">
+              <div class="meta-tag">
+                <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+                <span id="metaTime">--:--</span>
+              </div>
+              <div class="meta-tag">
+                <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18V6.8l8.5-1.9V16"/><circle cx="6.8" cy="18" r="2.6"/><circle cx="15.3" cy="16" r="2.6"/></svg>
+                <span id="metaBpm">--- BPM</span>
+              </div>
+              <div class="meta-tag">
+                <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2.4h7a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+                <span id="metaGenre">---</span>
+              </div>
+              <div class="meta-tag">
+                <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>
+                <span id="metaLang">---</span>
+              </div>
+              <div class="meta-tag" id="metaPlaysTag" hidden>
+                <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6.5 4.8 19.2 12 6.5 19.2 6.5 4.8"/></svg>
+                <span id="metaPlays">0</span>
+              </div>
+              <div class="meta-tag" id="metaFavsTag" hidden>
+                <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2s-7-4.4-8.8-8.6C1.9 8.6 3.7 5.5 6.8 5.5c1.9 0 3.4 1.1 5.2 3 1.8-1.9 3.3-3 5.2-3 3.1 0 4.9 3.1 3.6 6.1-1.8 4.2-8.8 8.6-8.8 8.6z"/></svg>
+                <span id="metaFavs">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-statbar">
+          <div class="stat-group"><span class="stat-label">CS</span><div class="stat-bar-bg"><div class="stat-bar-fill" id="barCS"></div></div><span class="stat-value" id="valCS">0</span></div>
+          <div class="stat-group"><span class="stat-label">AR</span><div class="stat-bar-bg"><div class="stat-bar-fill" id="barAR"></div></div><span class="stat-value" id="valAR">0</span></div>
+          <div class="stat-group"><span class="stat-label">OD</span><div class="stat-bar-bg"><div class="stat-bar-fill" id="barOD"></div></div><span class="stat-value" id="valOD">0</span></div>
+          <div class="stat-group"><span class="stat-label">HP</span><div class="stat-bar-bg"><div class="stat-bar-fill" id="barHP"></div></div><span class="stat-value" id="valHP">0</span></div>
+          <div class="selected-diff-name" id="selectedDiffVer">Select a difficulty</div>
+        </div>
+
+        <div class="detail-body">
+          <div class="detail-left">
+            <div class="detail-section-title">Difficulty List</div>
+            <div class="detail-diff-list" id="detailDiffList"></div>
+            <div class="detail-section-title spacing-top">Management Info</div>
+            <div class="detail-info-grid">
+              <div class="info-item"><span class="label">Status</span><span class="value" id="detailStatus">Pending</span></div>
+              <div class="info-item"><span class="label">2nd</span><span class="value" id="detail2ndBn">None</span></div>
+              <div class="info-item">
+                <span class="label">Window</span>
+                <select id="detailColSelect" class="detail-col-select admin-only" onchange="Actions.moveDetailCard(this.value)" aria-label="Move to window"></select>
+                <span class="value detail-col-guest" id="detailColName">Inbox</span>
+              </div>
+              <div class="info-item">
+                <span class="label">Link</span>
+                <a href="#" target="_blank" rel="noopener noreferrer" id="detailLinkBtn" class="info-link">
+                  <span>Open Website</span>
+                  <svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5h5v5M19.5 4.5L10.5 13.5"/><path d="M18.5 13.5v5a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5V7A1.5 1.5 0 0 1 5.5 5.5h5"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="detail-right">
+            <div class="detail-section-title">
+              <span>Memo / Notes</span>
+              <span id="memoSaveStatus" class="memo-status"></span>
+            </div>
+            <textarea id="detailMemoInput" placeholder="Private notes (Modding progress, reminders)... Auto-saves on pause or blur." oninput="Actions.onMemoInput()" onblur="Actions.flushMemo()"></textarea>
+            <button class="btn-save-memo" onclick="Actions.saveMemo(false)">Save Note</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 身份验证 & Mapper 请求入口 ================= -->
+    <div class="modal-overlay request-overlay" id="entryGateModal" onclick="Actions.dismissEntryGate()">
+      <div class="modal entry-gate-modal" id="entryGateDialog" data-channel="" role="dialog" aria-modal="true" aria-labelledby="entryGateTitle" onclick="event.stopPropagation()">
+        <div class="entry-banner" id="entryGateBanner" hidden>
+          <img id="entryGateBannerImg" src="" alt="" hidden>
+          <div class="req-banner-fallback" id="entryGateBannerFallback" hidden></div>
+          <button class="modal-close req-banner-close" type="button" onclick="Actions.dismissEntryGate()" title="Close" aria-label="Close">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+        <div class="modal-head" id="entryGateHead">
+          <h2 id="entryGateTitle">osu! Verification</h2>
+          <button class="modal-close" type="button" onclick="Actions.dismissEntryGate()" title="Close" aria-label="Close">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+
+        <div class="entry-gate-body" id="entryGateVerify">
+          <h3 class="entry-verify-title" id="entryVerifyTitle" hidden></h3>
+          <p class="entry-gate-desc" id="entryVerifyDesc">Regular requests stay on osu! DM. Verify your osu! account to submit a Special Form, or browse the BN log directly.</p>
+          <div class="entry-gate-stack">
+            <button type="button" class="btn-primary entry-btn-full" onclick="Actions.startOsuVerify()">
+              <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Verify with osu!</span>
+            </button>
+            <button type="button" class="btn-secondary entry-btn-full" onclick="Actions.dismissEntryGate()">
+              <span>Browse BN Log Only</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="entry-gate-body" id="entryGateChoice" hidden>
+          <div class="entry-user-strip">
+            <span class="entry-user-dot" aria-hidden="true"></span>
+            <span>Verified as <strong id="entryVerifiedName">Mapper</strong></span>
+            <a class="entry-logout-link" href="/api/osu/logout">Sign out</a>
+          </div>
+          <p class="entry-gate-desc" id="entryChoiceDesc">Regular requests: DM on osu! · Choose a Special Form or view log:</p>
+          <div class="entry-choices" id="entryChoices"></div>
+          <button type="button" class="btn-secondary entry-btn-full entry-log-btn" onclick="Actions.dismissEntryGate()">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
+            <span>View BN Log</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay request-overlay" id="requestModal" onclick="Actions.closeModal('requestModal')">
+      <div class="modal request-modal" id="requestModalDialog" data-channel="" role="dialog" aria-modal="true" aria-labelledby="reqHeroTitle" onclick="event.stopPropagation()">
+        <div class="req-banner">
+          <img id="reqBannerImg" class="req-banner-img" src="" alt="" hidden>
+          <div class="req-banner-fallback" id="reqBannerFallback" hidden></div>
+          <button class="modal-close req-banner-close" type="button" onclick="Actions.closeModal('requestModal')" title="Close" aria-label="Close">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+
+        <div id="requestFormPane" class="request-body">
+          <div class="req-title-row">
+            <div class="req-title-wrap">
+              <h2 class="req-hero-title" id="reqHeroTitle">Special Request</h2>
+              <span class="req-requester-inline">by <strong id="reqVerifiedName">Mapper</strong></span>
+            </div>
+            <button type="button" class="req-switch-link" id="btnSwitchChannel" onclick="Actions.switchRequestChannel()" hidden></button>
+          </div>
+          <div class="req-form-switcher" id="reqFormSwitcher" hidden></div>
+          <div class="req-rules-box" id="reqRulesBox"></div>
+          <div class="req-cooldown-box" id="requestCooldownBox" hidden></div>
+          <div class="req-genre-group" id="reqGenreGroup" hidden>
+            <div class="req-genre-label" id="reqGenreLabel">Category <span class="req-genre-opt">(Optional)</span></div>
+            <div class="req-genre-list" id="reqGenreList"></div>
+          </div>
+          <div class="form-group">
+            <label for="requestUrlInput">Beatmapset Link</label>
+            <input type="url" id="requestUrlInput" class="form-control req-url-input"
+                   placeholder="https://osu.ppy.sh/beatmapsets/1234567"
+                   autocomplete="off" spellcheck="false"
+                   onkeydown="Actions.onRequestUrlKeydown(event)"
+                   oninput="Actions.onRequestUrlInput()">
+            <p class="req-url-hint" id="requestUrlHint">Link only — no extra text. Limit: 1 request per 24 hours.</p>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-text" onclick="Actions.closeModal('requestModal')">Cancel</button>
+            <button type="button" class="btn-primary req-submit-btn" id="btnSubmitRequest" onclick="Actions.submitMapperRequest()" disabled>Submit Request</button>
+          </div>
+        </div>
+
+        <div id="requestSuccessBox" class="request-body" hidden>
+          <div class="req-success-card">
+            <div class="req-success-cover" id="reqSuccessCover"></div>
+            <div class="req-success-info">
+              <div class="req-success-badges">
+                <span class="req-success-ch" id="reqSuccessChannel">Special Request</span>
+                <span class="req-success-badge">Submitted for Review</span>
+              </div>
+              <strong id="reqSuccessTitle">-</strong>
+              <small id="reqSuccessHost">-</small>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-text" onclick="Actions.closeModal('requestModal')">View BN Log</button>
+            <button type="button" class="btn-primary" id="btnSubmitAnother" onclick="Actions.resetRequestModal()" hidden>Submit Another</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 管理员：管理 Special Request 表单 ================= -->
+    <div class="modal-overlay" id="requestFormsModal" onclick="Actions.closeModal('requestFormsModal')">
+      <div class="modal rf-modal" role="dialog" aria-modal="true" aria-labelledby="rfModalTitle" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <h2 id="rfModalTitle">Manage Special Request Forms</h2>
+          <button class="modal-close" type="button" onclick="Actions.closeModal('requestFormsModal')" title="Close" aria-label="Close">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+        <div class="rf-layout">
+          <div class="rf-list-pane">
+            <div class="rf-list" id="rfFormList"></div>
+            <button type="button" class="btn-dashed rf-add-btn" onclick="Actions.addRequestFormDraft()">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>
+              <span>Add Form</span>
+            </button>
+          </div>
+          <div class="rf-editor-pane" id="rfEditorPane"></div>
+        </div>
+        <div class="modal-actions rf-modal-actions">
+          <button type="button" class="btn-text" onclick="Actions.closeModal('requestFormsModal')">Cancel</button>
+          <button type="button" class="btn-primary" id="btnSaveRequestForms" onclick="Actions.saveRequestForms()">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay" onclick="Actions.closeMenus()"></div>
+    <div class="popover-menu" id="statusMenu"></div>
+
+    <!-- 网格视图：悬停缩略图时向下弹出的难度列表（固定定位，不压住胶囊） -->
+    <div class="diff-peek" id="diffPeek" aria-hidden="true"></div>
+
+    <script src="/app.js?v=__BUILD__"></script>
+  </body>
+</html>

@@ -1,0 +1,48 @@
+# 构建产物（每次构建都会重写）
+dist/
+*.exe
+server/public/
+
+# 本地数据库与凭据
+server/dev.sqlite*
+server/.secrets
+server/.dev.vars
+server/out/
+server/.wrangler/
+
+# 依赖
+node_modules/
+
+# 本地备份与临时截图（backup.ps1 / 调试工具输出）
+backups/
+shots/
+.chrome-shots/
+
+# 杂项
+.DS_Store
+*.log
+
+# 兜底密钥 / 凭据 / 证书 / 数据库文件
+.env
+.env.*
+*.secrets
+*.secrets.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite-*
+*.db
+server/backups/
+# 仅放行不含真实值的示例模板
+!.env.example
+!.dev.vars.example
+!.secrets.example
+!server/.dev.vars.example
+!server/.secrets.example
+server/wrangler.toml
+!server/wrangler.example.toml
+server/assets/local/

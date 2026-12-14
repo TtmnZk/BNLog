@@ -1,0 +1,27 @@
+{
+  "name": "bnlog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "osu! BN 看板 —— Cloudflare Workers + D1",
+  "scripts": {
+    "dev": "node scripts/dev-node.mjs",
+    "reseed": "node scripts/dev-node.mjs --reset",
+    "build:public": "node scripts/build_public.mjs",
+    "db:create": "wrangler d1 create bnlog",
+    "db:schema": "wrangler d1 execute bnlog --file=schema.sql --remote",
+    "db:seed": "wrangler d1 execute bnlog --file=seed.sql --remote",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "smoke": "node scripts/smoke.mjs",
+    "verify": "node scripts/verify.mjs",
+    "session": "node scripts/dev-session.mjs",
+    "sync:local": "node scripts/sync-local.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.160.1"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

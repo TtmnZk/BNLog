@@ -1,0 +1,51 @@
+# ============================================================================
+#  BNLog — Cloudflare Workers Configuration Example
+#  Copy this file to `server/wrangler.toml` and replace placeholder IDs/domain.
+#  (`server/wrangler.toml` is gitignored so personal IDs & domains stay local.)
+# ============================================================================
+
+name = "bnlog"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# Static assets built into server/public/
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bnlog"
+database_id = "your-d1-database-id"
+
+# Daily Cron backup target (exports D1 snapshots into KV, 14-day retention)
+[[kv_namespaces]]
+binding = "BACKUPS"
+id = "your-kv-namespace-id"
+
+[triggers]
+crons = ["17 19 * * *"]
+
+# Optional custom domain route
+# [[routes]]
+# pattern = "bnlog.example.com"
+# custom_domain = true
+
+[vars]
+BUILD = "2026-12-09.1"
+PUBLIC_ORIGIN = "https://bnlog.example.com"
+CANONICAL_HOST = "bnlog.example.com"
+# Optional per-style default backgrounds (defaults to built-in CSS animations: anim:endfield / anim:classic)
+# DEFAULT_BG_ENDFIELD = "anim:endfield"
+# DEFAULT_BG_CLASSIC = "anim:classic"
+# Optional custom site title shown in the top-left header (defaults to "BN log", editable inline via double-click)
+# SITE_TITLE = "BN log"
+# Optional extra background presets appended in Global Settings (JSON array of {url, name})
+# EXTRA_BG_PRESETS = '[{"url":"/bg/custom.jpg","name":"Custom"}]'
+# Optional initial Special Request Forms used when D1 settings.request_forms has not been saved yet
+# DEFAULT_REQUEST_FORMS = '[{"id":"general","title":"Special Request","subtitle":"Link-only beatmap request · 1 per 24h","banner":"","accent":"","rules":"Paste a valid osu! beatmapset link below.","refLabel":"","refUrl":"","tagLabel":"","tags":[],"minLengthSec":0,"enabled":true}]'
+
+[observability]
+enabled = true

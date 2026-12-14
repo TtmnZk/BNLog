@@ -1,0 +1,15 @@
+# Local development environment variables (copy to .dev.vars; never commit .dev.vars)
+# In production, set these keys via `wrangler secret put` or `wrangler secret bulk .secrets`.
+
+# osu! OAuth App (https://osu.ppy.sh/home/account/edit#new-oauth-application)
+OSU_CLIENT_ID=your-osu-oauth-client-id
+OSU_CLIENT_SECRET=your-osu-oauth-client-secret
+
+# Comma-separated osu! user IDs granted admin permissions
+ADMIN_OSU_IDS=your-osu-user-id
+
+# Session signing secret (32+ random characters)
+COOKIE_SECRET=change-me-to-a-32-char-random-string
+
+# Local or production origin
+PUBLIC_ORIGIN=http://127.0.0.1:8787

@@ -1,0 +1,2 @@
+#!/usr/bin/env sh
+node tools/pre-commit-guard.mjs
