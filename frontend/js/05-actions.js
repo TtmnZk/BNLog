@@ -325,7 +325,6 @@ const Actions = {
 
     document.querySelectorAll('.card').forEach(el => {
       if (!Store.runtime.selectMode) el.classList.remove('selected');
-      if (Store.config.isAdmin) el.draggable = !Store.runtime.selectMode;
     });
 
     View.updateBulkBar();
@@ -343,7 +342,6 @@ const Actions = {
     if (entering) {
       Store.runtime.selectMode = true;
       document.body.classList.add('select-mode');
-      document.querySelectorAll('.card').forEach(el => { el.draggable = false; });
     }
 
     const el = document.getElementById('card-' + key);
@@ -2726,56 +2724,521 @@ const Actions = {
   }
 };
 
-// ---------------------------------------------------------------- 5. DragDrop
+// ---------------------------------------------------------------- 5. DragDrop（纯 Pointer Events + 高亮插入指示）
 const DragDrop = {
-  drag(e) {
-    if (!Store.config.isAdmin || Store.runtime.selectMode) { e.preventDefault(); return; }
-    e.dataTransfer.setData('text/plain', e.target.id);
-    e.dataTransfer.effectAllowed = 'move';
-    e.target.classList.add('dragging');
+  _state: null,
+  _indicatorEl: null,
+  _suppressClickUntil: 0,
+
+  shouldSuppressClick() {
+    return Date.now() < this._suppressClickUntil;
   },
 
-  allowDrop(e) {
-    if (!Store.config.isAdmin) return;
-    e.preventDefault();
-    const container = e.currentTarget;
-    container.classList.add('drag-over');
-
-    const afterElement = DragDrop.getDragAfterElement(container, e.clientX, e.clientY);
-    const draggable = document.querySelector('.dragging');
-    if (!draggable) return;
-
-    if (afterElement == null) container.appendChild(draggable);
-    else container.insertBefore(draggable, afterElement);
+  ensureIndicator() {
+    if (!this._indicatorEl || !this._indicatorEl.isConnected) {
+      let el = document.getElementById('cardDropIndicator');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'cardDropIndicator';
+        el.className = 'card-drop-indicator';
+        el.hidden = true;
+        el.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(el);
+      }
+      this._indicatorEl = el;
+    }
+    return this._indicatorEl;
   },
 
-  async drop(e) {
-    if (!Store.config.isAdmin) return;
-    e.preventDefault();
+  hideIndicator() {
+    const ind = this._indicatorEl || document.getElementById('cardDropIndicator');
+    if (ind) ind.hidden = true;
+  },
 
-    const container = e.currentTarget;
-    container.classList.remove('drag-over');
+  clearAllHighlights() {
+    document.querySelectorAll('.column-content.drag-over').forEach(c => c.classList.remove('drag-over', 'drag-over-empty'));
+    document.querySelectorAll('.column.win.drag-over-win, .inbox-drop-wrap.drag-over-win').forEach(w => w.classList.remove('drag-over-win'));
+    this.hideIndicator();
+  },
 
-    const draggable = document.querySelector('.dragging');
-    if (draggable) draggable.classList.remove('dragging');
+  _copyProps(src, dst, props) {
+    const cs = getComputedStyle(src);
+    props.forEach(p => { dst.style[p] = cs[p]; });
+  },
 
-    const cardId = (e.dataTransfer.getData('text/plain') || '').replace('card-', '');
-    const targetColId = container.dataset.colid;
-    if (!cardId || !targetColId) return;
+  _snapshotCardVisuals(srcCard, dstCard) {
+    this._copyProps(srcCard, dstCard, [
+      'boxSizing', 'background', 'borderColor', 'borderWidth', 'borderStyle',
+      'borderRadius', 'display', 'flexDirection', 'gap', 'overflow'
+    ]);
+    dstCard.style.width = '100%';
+    dstCard.style.height = '100%';
 
-    const cardEl = document.getElementById('card-' + cardId);
-    const nextEl = cardEl ? cardEl.nextElementSibling : null;
-    const nextCardId = (nextEl && nextEl.classList.contains('card'))
-      ? nextEl.id.replace('card-', '') : null;
+    const copyChild = (sel, props) => {
+      const a = srcCard.querySelector(sel);
+      const b = dstCard.querySelector(sel);
+      if (a && b) this._copyProps(a, b, props);
+    };
+    copyChild('.card-bg-layer', ['height', 'flex', 'border', 'borderRadius', 'backgroundColor', 'backgroundImage', 'overflow']);
+    copyChild('.diff-bar-container', ['display', 'top', 'left', 'right', 'height']);
+    copyChild('.card-content', ['display', 'position', 'flex', 'padding', 'background', 'gap']);
+    copyChild('.card-title', ['fontSize', 'lineHeight', 'color', 'textAlign']);
+    copyChild('.card-host', ['display', 'fontSize', 'color']);
+    copyChild('.card-footer-actions', ['display', 'gap']);
+    copyChild('.bn-pill.second-bn', ['display', 'background', 'borderColor', 'color', 'fontSize', 'padding']);
+    copyChild('.bn-pill.status-tag', ['fontSize', 'padding']);
+    copyChild('.card-actions', ['display']);
+  },
 
-    // 本地先乐观更新 + 落点闪烁反馈（C10）
-    const cardData = Store.cards.find(c => String(c.id) === String(cardId));
-    const prevColId = cardData ? cardData.category : '';
+  onPointerDown(e) {
+    if (!Store.config.isAdmin || Store.runtime.selectMode) return;
+    if (!e || e.button !== 0 || e.pointerType === 'touch') return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (e.target && e.target.closest('button, a, input, select, textarea, .status-tag, .bn-pill, .card-ctx-menu, .card-actions')) return;
+
+    const cardEl = e.currentTarget;
+    if (!cardEl || !cardEl.classList.contains('card')) return;
+
+    if (DragDrop._state) DragDrop.finish(false);
+
+    const originContainer = cardEl.closest('.column-content');
+    if (!originContainer) return;
+    const cardId = String(cardEl.dataset.id || cardEl.id.replace('card-', ''));
+    if (!cardId) return;
+
+    let nextSiblingCard = cardEl.nextElementSibling;
+    while (nextSiblingCard && !nextSiblingCard.classList.contains('card')) {
+      nextSiblingCard = nextSiblingCard.nextElementSibling;
+    }
+    const origNextCardId = nextSiblingCard ? String(nextSiblingCard.dataset.id || nextSiblingCard.id.replace('card-', '')) : null;
+
+    const rect = cardEl.getBoundingClientRect();
+    DragDrop._state = {
+      cardEl,
+      cardId,
+      originContainer,
+      originColId: String(originContainer.dataset.colid || ''),
+      origNextCardId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      origW: Math.round(rect.width),
+      origH: Math.round(rect.height),
+      started: false,
+      ghostWrap: null,
+      targetContainer: null,
+      nextCardEl: null,
+      scrollRaf: 0
+    };
+
+    window.addEventListener('pointermove', DragDrop.onPointerMove);
+    window.addEventListener('pointerup', DragDrop.onPointerUp);
+    window.addEventListener('pointercancel', DragDrop.onPointerCancel);
+    window.addEventListener('blur', DragDrop.onWindowBlur);
+    window.addEventListener('keydown', DragDrop.onKeyDown, true);
+  },
+
+  _startDrag(s, e) {
+    s.started = true;
+    if (typeof Actions !== 'undefined') {
+      if (typeof Actions.hidePeek === 'function') Actions.hidePeek();
+      if (typeof Actions.closeAllMenus === 'function') Actions.closeAllMenus();
+    }
+    try { window.getSelection().removeAllRanges(); } catch (err) {}
+
+    const wrap = document.createElement('div');
+    wrap.className = 'card-drag-ghost-wrap';
+    wrap.style.width = s.origW + 'px';
+    wrap.style.height = s.origH + 'px';
+
+    const ghost = s.cardEl.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    ghost.querySelectorAll('.card-ctx-menu, .card-details-overlay').forEach(node => node.remove());
+    this._snapshotCardVisuals(s.cardEl, ghost);
+    ghost.className = 'card card-drag-ghost';
+    wrap.appendChild(ghost);
+    document.body.appendChild(wrap);
+    s.ghostWrap = wrap;
+
+    this._positionGhost(s, e.clientX, e.clientY);
+    s.cardEl.classList.add('card-drag-origin');
+    document.body.classList.add('card-dragging');
+    this.ensureIndicator();
+    this._startAutoScroll();
+  },
+
+  _positionGhost(s, cx, cy) {
+    if (!s || !s.ghostWrap) return;
+    const x = Math.round(cx - s.offsetX);
+    const y = Math.round(cy - s.offsetY);
+    s.ghostWrap.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  },
+
+  onPointerMove(e) {
+    const s = DragDrop._state;
+    if (!s) return;
+    s.lastX = e.clientX;
+    s.lastY = e.clientY;
+
+    if (!s.started) {
+      if (Math.hypot(e.clientX - s.startX, e.clientY - s.startY) < 6) return;
+      DragDrop._startDrag(s, e);
+    } else {
+      DragDrop._positionGhost(s, e.clientX, e.clientY);
+    }
+    DragDrop.updateTarget(e.clientX, e.clientY);
+  },
+
+  findDropContainer(x, y) {
+    const hits = document.elementsFromPoint(x, y);
+    for (let i = 0; i < hits.length; i++) {
+      const el = hits[i];
+      if (!el || el === document.body || el === document.documentElement) continue;
+      if (el.classList && el.classList.contains('column-content')) {
+        const win = el.closest('.column');
+        if (win && win.classList.contains('folded')) return null;
+        return el;
+      }
+      if (el.classList && el.classList.contains('win-body')) {
+        const win = el.closest('.column');
+        if (win && win.classList.contains('folded')) return null;
+        const content = el.querySelector(':scope > .column-content');
+        if (content) return content;
+      }
+      if (el.classList && el.classList.contains('inbox-drop-wrap')) {
+        const content = el.querySelector(':scope > .column-content');
+        if (content) return content;
+      }
+      if (el.classList && el.classList.contains('inbox-container')) {
+        const inboxCol = el.querySelector('#col-Inbox');
+        if (inboxCol && y >= inboxCol.getBoundingClientRect().top - 8) return inboxCol;
+        return null;
+      }
+      if (
+        el.tagName === 'HEADER' ||
+        (el.classList && (
+          el.classList.contains('column') ||
+          el.classList.contains('stats-win') ||
+          el.classList.contains('modal-overlay') ||
+          el.classList.contains('bulk-bar') ||
+          el.classList.contains('popover-menu') ||
+          el.classList.contains('sidebar-header') ||
+          el.classList.contains('inbox-title') ||
+          el.classList.contains('settings-area')
+        ))
+      ) {
+        return null;
+      }
+    }
+    return null;
+  },
+
+  updateTarget(x, y) {
+    const s = this._state;
+    if (!s || !s.started) return;
+
+    const target = this.findDropContainer(x, y);
+    const targetWin = target ? target.closest('.column.win, .inbox-drop-wrap') : null;
+    document.querySelectorAll('.column-content.drag-over').forEach(c => {
+      if (c !== target) c.classList.remove('drag-over', 'drag-over-empty');
+    });
+    document.querySelectorAll('.column.win.drag-over-win, .inbox-drop-wrap.drag-over-win').forEach(w => {
+      if (w !== targetWin) w.classList.remove('drag-over-win');
+    });
+
+    if (!target) {
+      s.targetContainer = null;
+      s.nextCardEl = null;
+      this.hideIndicator();
+      return;
+    }
+
+    target.classList.add('drag-over');
+    if (targetWin) targetWin.classList.add('drag-over-win');
+
+    const slot = this.computeDropSlot(target, x, y);
+    target.classList.toggle('drag-over-empty', slot.orient === 'empty');
+    s.targetContainer = target;
+    s.nextCardEl = slot.nextCardEl;
+    if (slot.hidden || slot.orient === 'empty') {
+      this.hideIndicator();
+      return;
+    }
+
+    const ind = this.ensureIndicator();
+    ind.dataset.orient = slot.orient;
+    ind.dataset.zone = target.id === 'col-Inbox' ? 'inbox' : 'board';
+    ind.style.left = Math.round(slot.left) + 'px';
+    ind.style.top = Math.round(slot.top) + 'px';
+    ind.style.width = Math.max(4, Math.round(slot.width)) + 'px';
+    ind.style.height = Math.max(4, Math.round(slot.height)) + 'px';
+    ind.hidden = false;
+  },
+
+  computeDropSlot(container, x, y) {
+    const cRect = container.getBoundingClientRect();
+    const cards = [...container.querySelectorAll('.card:not(.card-drag-origin)')]
+      .filter(c => !c.hidden && c.offsetParent !== null);
+
+    if (!cards.length) {
+      return { nextCardEl: null, orient: 'empty', hidden: true };
+    }
+
+    const wb = container.closest('.win-body');
+    const idw = !wb ? container.closest('.inbox-drop-wrap') : null;
+    let frameInner;
+    if (wb) {
+      const wbRect = wb.getBoundingClientRect();
+      frameInner = {
+        left: wbRect.left + 5,
+        right: wbRect.right - 5,
+        top: wbRect.top + 5,
+        bottom: wbRect.bottom - 5
+      };
+    } else if (idw) {
+      const idwRect = idw.getBoundingClientRect();
+      frameInner = {
+        left: idwRect.left + 3,
+        right: idwRect.right - 3,
+        top: idwRect.top + 3,
+        bottom: idwRect.bottom - 3
+      };
+    } else {
+      frameInner = {
+        left: cRect.left + 4,
+        right: cRect.right - 4,
+        top: cRect.top + 4,
+        bottom: cRect.bottom - 4
+      };
+    }
+
+    const cs = getComputedStyle(container);
+    const isGrid = cs.display === 'grid' && cs.gridTemplateColumns.trim().split(/\s+/).length > 1;
+
+    if (!isGrid) {
+      const IND_H = 9;
+      const OUTSET = 7;
+      const boxes = cards.map(el => ({ el, box: el.getBoundingClientRect() }));
+      const visItem = boxes.find(b => b.box.bottom > cRect.top && b.box.top < cRect.bottom) || boxes[0];
+      const refBox = visItem.box;
+      const indLeft = Math.max(frameInner.left, refBox.left - OUTSET);
+      const indRight = Math.min(frameInner.right, refBox.right + OUTSET);
+      const clampTop = (centerY) => Math.max(frameInner.top, Math.min(frameInner.bottom - IND_H, centerY - IND_H / 2));
+
+      let idx = boxes.findIndex(item => y < item.box.top + item.box.height / 2);
+      if (idx === -1) {
+        const last = boxes[boxes.length - 1].box;
+        return {
+          nextCardEl: null,
+          orient: 'h',
+          left: indLeft,
+          top: clampTop(last.bottom + 4.5),
+          width: Math.max(24, indRight - indLeft),
+          height: IND_H
+        };
+      }
+      const next = boxes[idx];
+      const prev = idx > 0 ? boxes[idx - 1].box : null;
+      const gapCenterY = prev ? (prev.bottom + next.box.top) / 2 : (next.box.top - 4.5);
+      return {
+        nextCardEl: next.el,
+        orient: 'h',
+        left: indLeft,
+        top: clampTop(gapCenterY),
+        width: Math.max(24, indRight - indLeft),
+        height: IND_H
+      };
+    }
+
+    // 多列网格（size-m / size-s）：按视觉行分组，对齐卡片边与列间空隙
+    const IND_W = 5;
+    const colWin = container.closest('.column');
+    const isSmall = !!(colWin && colWin.classList.contains('size-s'));
+    const getVisualBox = (el, fallbackBox) => {
+      if (isSmall) {
+        const cover = el.querySelector('.card-bg-layer');
+        if (cover) {
+          const r = cover.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) return r;
+        }
+      }
+      return fallbackBox;
+    };
+    const spanV = (vBox) => {
+      const top = Math.max(frameInner.top, vBox.top - 2);
+      const bottom = Math.min(frameInner.bottom, vBox.bottom + 2);
+      return { top, height: Math.max(20, bottom - top) };
+    };
+    const clampLeft = (val) => Math.max(frameInner.left, Math.min(frameInner.right - IND_W, val));
+
+    const rows = [];
+    for (const el of cards) {
+      const box = el.getBoundingClientRect();
+      let row = rows.find(r => Math.abs(box.top - r.top) <= 14);
+      if (!row) {
+        row = { top: box.top, bottom: box.bottom, items: [] };
+        rows.push(row);
+      } else {
+        row.bottom = Math.max(row.bottom, box.bottom);
+      }
+      row.items.push({ el, box });
+    }
+    rows.sort((a, b) => a.top - b.top);
+    rows.forEach(r => r.items.sort((a, b) => a.box.left - b.box.left));
+
+    const lastRow = rows[rows.length - 1];
+    if (y > lastRow.bottom + 8) {
+      const lastItem = lastRow.items[lastRow.items.length - 1];
+      const vSpan = spanV(getVisualBox(lastItem.el, lastItem.box));
+      return {
+        nextCardEl: null,
+        orient: 'v',
+        left: clampLeft(lastItem.box.right + 0.5),
+        top: vSpan.top,
+        width: IND_W,
+        height: vSpan.height
+      };
+    }
+
+    let rIdx = rows.findIndex(r => y <= r.bottom + 8);
+    if (rIdx === -1) rIdx = rows.length - 1;
+    const row = rows[rIdx];
+    const colIdx = row.items.findIndex(item => x < item.box.left + item.box.width / 2);
+
+    if (colIdx !== -1) {
+      const target = row.items[colIdx];
+      const prev = colIdx > 0 ? row.items[colIdx - 1] : null;
+      const vSpan = spanV(getVisualBox(target.el, target.box));
+      const rawLeft = prev
+        ? (prev.box.right + target.box.left) / 2 - IND_W / 2
+        : (target.box.left - IND_W - 0.5);
+      return {
+        nextCardEl: target.el,
+        orient: 'v',
+        left: clampLeft(rawLeft),
+        top: vSpan.top,
+        width: IND_W,
+        height: vSpan.height
+      };
+    }
+
+    const lastInRow = row.items[row.items.length - 1];
+    const nextRowFirst = rows[rIdx + 1] ? rows[rIdx + 1].items[0].el : null;
+    const vSpan = spanV(getVisualBox(lastInRow.el, lastInRow.box));
+    return {
+      nextCardEl: nextRowFirst,
+      orient: 'v',
+      left: clampLeft(lastInRow.box.right + 0.5),
+      top: vSpan.top,
+      width: IND_W,
+      height: vSpan.height
+    };
+  },
+
+  _startAutoScroll() {
+    const tick = () => {
+      const s = DragDrop._state;
+      if (!s || !s.started) return;
+      const target = s.targetContainer;
+      if (target && target.scrollHeight > target.clientHeight + 2) {
+        const rect = target.getBoundingClientRect();
+        const zone = 34;
+        let dy = 0;
+        if (s.lastY < rect.top + zone) {
+          dy = -Math.ceil(((rect.top + zone - s.lastY) / zone) * 10);
+        } else if (s.lastY > rect.bottom - zone) {
+          dy = Math.ceil(((s.lastY - (rect.bottom - zone)) / zone) * 10);
+        }
+        if (dy !== 0) {
+          const prev = target.scrollTop;
+          target.scrollTop += dy;
+          if (target.scrollTop !== prev) {
+            DragDrop.updateTarget(s.lastX, s.lastY);
+          }
+        }
+      }
+      s.scrollRaf = requestAnimationFrame(tick);
+    };
+    if (this._state) this._state.scrollRaf = requestAnimationFrame(tick);
+  },
+
+  onPointerUp(e) {
+    if (!e || e.button !== 0) { DragDrop.finish(false); return; }
+    const s = DragDrop._state;
+    if (s && s.started) DragDrop.updateTarget(e.clientX, e.clientY);
+    DragDrop.finish(true);
+  },
+
+  onPointerCancel() {
+    DragDrop.finish(false);
+  },
+
+  onWindowBlur() {
+    DragDrop.finish(false);
+  },
+
+  onKeyDown(e) {
+    if (e && e.key === 'Escape' && DragDrop._state) {
+      e.preventDefault();
+      e.stopPropagation();
+      DragDrop.finish(false);
+    }
+  },
+
+  async finish(commit) {
+    const s = this._state;
+    if (!s) return;
+    this._state = null;
+
+    window.removeEventListener('pointermove', DragDrop.onPointerMove);
+    window.removeEventListener('pointerup', DragDrop.onPointerUp);
+    window.removeEventListener('pointercancel', DragDrop.onPointerCancel);
+    window.removeEventListener('blur', DragDrop.onWindowBlur);
+    window.removeEventListener('keydown', DragDrop.onKeyDown, true);
+
+    if (s.scrollRaf) cancelAnimationFrame(s.scrollRaf);
+    if (s.ghostWrap && s.ghostWrap.parentNode) s.ghostWrap.remove();
+    document.body.classList.remove('card-dragging');
+    this.clearAllHighlights();
+    if (s.cardEl) s.cardEl.classList.remove('card-drag-origin');
+
+    if (s.started) {
+      this._suppressClickUntil = Date.now() + 260;
+    }
+
+    if (!commit || !s.started || !s.targetContainer) return;
+
+    const targetColId = String(s.targetContainer.dataset.colid || '');
+    if (!targetColId) return;
+
+    const isGroupedInbox = (targetColId === 'Inbox' && Store.runtime.inboxGroup !== 'newest');
+    if (isGroupedInbox && s.originColId === 'Inbox') return;
+
+    const nextEl = (!isGroupedInbox && s.nextCardEl && s.nextCardEl.parentNode === s.targetContainer)
+      ? s.nextCardEl : null;
+    const nextCardId = nextEl
+      ? String(nextEl.dataset.id || nextEl.id.replace('card-', ''))
+      : null;
+
+    if (targetColId === s.originColId && !isGroupedInbox && nextCardId === s.origNextCardId) {
+      return;
+    }
+
+    if (nextEl) s.targetContainer.insertBefore(s.cardEl, nextEl);
+    else s.targetContainer.appendChild(s.cardEl);
+
+    const cardData = Store.cards.find(c => String(c.id) === s.cardId);
     if (cardData) cardData.category = targetColId;
-    if (targetColId === 'Inbox' || prevColId === 'Inbox') {
+
+    if (targetColId === 'Inbox' || s.originColId === 'Inbox') {
       View.renderInboxSidebar();
     }
-    const flashEl = document.getElementById('card-' + cardId);
+
+    const flashEl = document.getElementById('card-' + s.cardId);
     if (flashEl) {
       flashEl.classList.remove('just-dropped');
       void flashEl.offsetWidth;
@@ -2785,8 +3248,7 @@ const DragDrop = {
     View.updateUIStats();
 
     try {
-      const res = await App.call('apiReorderCard', cardId, targetColId, nextCardId);
-      // 服务端返回最终顺序，照抄，避免前后端顺序漂移
+      const res = await App.call('apiReorderCard', s.cardId, targetColId, nextCardId);
       if (res && res.order) {
         const byId = new Map(Store.cards.map(c => [String(c.id), c]));
         const ordered = res.order.map(id => byId.get(id)).filter(Boolean);
@@ -2794,18 +3256,8 @@ const DragDrop = {
       }
     } catch (err) {
       Utils.fail(err);
-      await View.reloadCards();   // 失败就回滚到服务端真实状态
+      await View.reloadCards();
     }
-  },
-
-  getDragAfterElement(container, x, y) {
-    const draggableElements = [...container.querySelectorAll('.card:not(.dragging)')];
-    return draggableElements.reduce((closest, child) => {
-      const box = child.getBoundingClientRect();
-      const offsetY = y - box.top - box.height / 2;
-      if (offsetY < 0 && offsetY > closest.offset) return { offset: offsetY, element: child };
-      return closest;
-    }, { offset: Number.NEGATIVE_INFINITY }).element;
   }
 };
 

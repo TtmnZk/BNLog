@@ -78,7 +78,7 @@ const App = {
     if (!orig) return '';
     const src = App.thumbUrl(orig, variant) || orig;
     const fb = src !== orig ? ` data-fb="${App.esc(orig)}" onerror="if(this.dataset.fb){var s=this.dataset.fb;this.dataset.fb='';this.src=s;}"` : '';
-    return `<img class="${cls || 'card-cover-img'}" src="${App.esc(src)}" alt="" loading="lazy" decoding="async"${fb}>`;
+    return `<img class="${cls || 'card-cover-img'}" src="${App.esc(src)}" alt="" loading="lazy" decoding="async" draggable="false"${fb}>`;
   },
 
   /** CSS url() 里再兜一层 */

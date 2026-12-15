@@ -932,7 +932,7 @@ const View = {
           </div>
         </div>
         <div class="win-body" id="win-body-${colId}">
-          <div class="column-content" id="col-${colId}" data-colid="${colId}" ondrop="DragDrop.drop(event)" ondragover="DragDrop.allowDrop(event)"></div>
+          <div class="column-content" id="col-${colId}" data-colid="${colId}"></div>
         </div>
         <div class="win-resize-s" role="separator" aria-orientation="horizontal" aria-label="Drag to resize window height" title="Drag vertically to resize · Double-click to reset"></div>
       `;
@@ -1641,14 +1641,15 @@ const View = {
     div.id = 'card-' + data.id;
 
     if (Store.config.isAdmin) {
-      div.draggable = !Store.runtime.selectMode;
-      div.ondragstart = DragDrop.drag;
+      div.addEventListener('pointerdown', DragDrop.onPointerDown);
+      div.addEventListener('dragstart', (e) => e.preventDefault());
     }
 
     div.dataset.id = String(data.id);
     if (Store.runtime.selected.has(String(data.id))) div.classList.add('selected');
 
     div.onclick = (e) => {
+      if (DragDrop.shouldSuppressClick()) return;
       // 多选模式下（或按着 Ctrl/Cmd/Shift）点击 = 选中，不打开详情
       if (Store.runtime.selectMode || e.ctrlKey || e.metaKey || e.shiftKey) {
         Actions.toggleSelect(data.id, e);
@@ -1718,6 +1719,7 @@ const View = {
                     href="https://osu.ppy.sh/users/${encodeURIComponent(String(data.secondBn).trim())}"
                     target="_blank" rel="noopener noreferrer"
                     title="Open ${App.esc(bnName)} on osu!"
+                    draggable="false"
                     onclick="event.stopPropagation()">${App.esc(bnName)}</a>
                </div>`}
           <div class="bn-pill status-tag"
