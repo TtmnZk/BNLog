@@ -2729,6 +2729,22 @@ const DragDrop = {
   _state: null,
   _indicatorEl: null,
   _suppressClickUntil: 0,
+  _touchBound: false,
+  TOUCH_HOLD_MS: 300,
+  TOUCH_SLOP: 8,
+  INBOX_EDGE_X: 34,
+  INBOX_OPEN_MS: 350,
+  FOLD_OPEN_MS: 400,
+
+  ensureTouchGuard() {
+    if (this._touchBound) return;
+    this._touchBound = true;
+    window.addEventListener('touchmove', (ev) => {
+      const s = DragDrop._state;
+      if (!s || !s.isTouch) return;
+      if (s.started) ev.preventDefault();
+    }, { passive: false });
+  },
 
   shouldSuppressClick() {
     return Date.now() < this._suppressClickUntil;
@@ -2792,8 +2808,14 @@ const DragDrop = {
 
   onPointerDown(e) {
     if (!Store.config.isAdmin || Store.runtime.selectMode) return;
-    if (!e || e.button !== 0 || e.pointerType === 'touch') return;
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (!e) return;
+    const isTouch = e.pointerType === 'touch';
+    if (isTouch) {
+      if (!e.isPrimary) return;
+    } else {
+      if (e.button !== 0) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    }
     if (e.target && e.target.closest('button, a, input, select, textarea, .status-tag, .bn-pill, .card-ctx-menu, .card-actions')) return;
 
     const cardEl = e.currentTarget;
@@ -2813,12 +2835,14 @@ const DragDrop = {
     const origNextCardId = nextSiblingCard ? String(nextSiblingCard.dataset.id || nextSiblingCard.id.replace('card-', '')) : null;
 
     const rect = cardEl.getBoundingClientRect();
-    DragDrop._state = {
+    const s = {
       cardEl,
       cardId,
       originContainer,
       originColId: String(originContainer.dataset.colid || ''),
       origNextCardId,
+      isTouch,
+      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       lastX: e.clientX,
@@ -2828,17 +2852,49 @@ const DragDrop = {
       origW: Math.round(rect.width),
       origH: Math.round(rect.height),
       started: false,
+      holdTimer: 0,
+      inboxOpenTimer: 0,
+      autoOpenedDrawer: false,
+      autoClosedDrawer: false,
+      drawerTransitionTimer: 0,
+      foldHoverWin: null,
+      foldHoverTimer: 0,
+      tempUnfolded: new Set(),
       ghostWrap: null,
       targetContainer: null,
       nextCardEl: null,
       scrollRaf: 0
     };
+    DragDrop._state = s;
 
     window.addEventListener('pointermove', DragDrop.onPointerMove);
     window.addEventListener('pointerup', DragDrop.onPointerUp);
     window.addEventListener('pointercancel', DragDrop.onPointerCancel);
     window.addEventListener('blur', DragDrop.onWindowBlur);
     window.addEventListener('keydown', DragDrop.onKeyDown, true);
+
+    if (isTouch) {
+      DragDrop.ensureTouchGuard();
+      window.addEventListener('contextmenu', DragDrop.onContextMenu, true);
+      cardEl.classList.add('card-touch-pressing');
+      s.holdTimer = setTimeout(() => {
+        s.holdTimer = 0;
+        if (DragDrop._state !== s || s.started || !s.cardEl.isConnected) return;
+        s.cardEl.classList.remove('card-touch-pressing');
+        try { window.getSelection().removeAllRanges(); } catch (err) {}
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+        DragDrop._startDrag(s, { clientX: s.lastX, clientY: s.lastY });
+        DragDrop._handleMobileDrawerEdge(s, s.lastX, s.lastY);
+        DragDrop.updateTarget(s.lastX, s.lastY);
+      }, DragDrop.TOUCH_HOLD_MS);
+    }
+  },
+
+  onContextMenu(e) {
+    if (DragDrop._state && DragDrop._state.isTouch) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   },
 
   _startDrag(s, e) {
@@ -2865,32 +2921,95 @@ const DragDrop = {
     s.ghostWrap = wrap;
 
     this._positionGhost(s, e.clientX, e.clientY);
+    s.cardEl.classList.remove('card-touch-pressing');
     s.cardEl.classList.add('card-drag-origin');
     document.body.classList.add('card-dragging');
+    if (s.isTouch && window.matchMedia('(max-width: 520px)').matches) {
+      const sb = document.getElementById('sidebar');
+      document.body.classList.toggle('mobile-inbox-edge-ready', !!(sb && sb.classList.contains('collapsed')));
+    }
     this.ensureIndicator();
     this._startAutoScroll();
   },
 
   _positionGhost(s, cx, cy) {
     if (!s || !s.ghostWrap) return;
+    const liftY = s.isTouch ? 16 : 0;
     const x = Math.round(cx - s.offsetX);
-    const y = Math.round(cy - s.offsetY);
+    const y = Math.round(cy - s.offsetY - liftY);
     s.ghostWrap.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   },
 
   onPointerMove(e) {
     const s = DragDrop._state;
     if (!s) return;
+    if (s.isTouch && e.pointerId !== s.pointerId) return;
     s.lastX = e.clientX;
     s.lastY = e.clientY;
 
     if (!s.started) {
-      if (Math.hypot(e.clientX - s.startX, e.clientY - s.startY) < 6) return;
+      const dist = Math.hypot(e.clientX - s.startX, e.clientY - s.startY);
+      if (s.isTouch) {
+        if (dist > DragDrop.TOUCH_SLOP) DragDrop.finish(false);
+        return;
+      }
+      if (dist < 6) return;
       DragDrop._startDrag(s, e);
     } else {
       DragDrop._positionGhost(s, e.clientX, e.clientY);
     }
+    DragDrop._handleMobileDrawerEdge(s, e.clientX, e.clientY);
     DragDrop.updateTarget(e.clientX, e.clientY);
+  },
+
+  _handleMobileDrawerEdge(s, x, y) {
+    if (!s || !s.started || !s.isTouch) return;
+    if (!window.matchMedia('(max-width: 520px)').matches) return;
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+
+    const collapsed = sidebar.classList.contains('collapsed');
+    document.body.classList.toggle('mobile-inbox-edge-ready', collapsed);
+
+    if (!collapsed) {
+      if (s.inboxOpenTimer) { clearTimeout(s.inboxOpenTimer); s.inboxOpenTimer = 0; }
+      document.body.classList.remove('mobile-inbox-edge-armed');
+      const sbRect = sidebar.getBoundingClientRect();
+      if (!s.drawerTransitionTimer && sbRect.width > 160 && x > sbRect.right + 8) {
+        Actions.applySidebar(true, false);
+        s.autoClosedDrawer = true;
+        document.body.classList.add('mobile-inbox-edge-ready');
+        s.drawerTransitionTimer = setTimeout(() => {
+          s.drawerTransitionTimer = 0;
+          if (DragDrop._state === s && s.started) DragDrop.updateTarget(s.lastX, s.lastY);
+        }, 230);
+      }
+      return;
+    }
+
+    const hdr = document.querySelector('.main-content > header');
+    const minY = hdr ? hdr.getBoundingClientRect().bottom : 56;
+    if (x <= DragDrop.INBOX_EDGE_X && y >= minY) {
+      document.body.classList.add('mobile-inbox-edge-armed');
+      if (!s.inboxOpenTimer) {
+        s.inboxOpenTimer = setTimeout(() => {
+          s.inboxOpenTimer = 0;
+          if (DragDrop._state !== s || !s.started || !sidebar.classList.contains('collapsed')) return;
+          document.body.classList.remove('mobile-inbox-edge-armed', 'mobile-inbox-edge-ready');
+          Actions.applySidebar(false, false);
+          s.autoOpenedDrawer = true;
+          try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
+          if (s.drawerTransitionTimer) clearTimeout(s.drawerTransitionTimer);
+          s.drawerTransitionTimer = setTimeout(() => {
+            s.drawerTransitionTimer = 0;
+            if (DragDrop._state === s && s.started) DragDrop.updateTarget(s.lastX, s.lastY);
+          }, 230);
+        }, DragDrop.INBOX_OPEN_MS);
+      }
+    } else {
+      if (s.inboxOpenTimer) { clearTimeout(s.inboxOpenTimer); s.inboxOpenTimer = 0; }
+      document.body.classList.remove('mobile-inbox-edge-armed');
+    }
   },
 
   findDropContainer(x, y) {
@@ -2926,6 +3045,7 @@ const DragDrop = {
           el.classList.contains('modal-overlay') ||
           el.classList.contains('bulk-bar') ||
           el.classList.contains('popover-menu') ||
+          el.classList.contains('sidebar-scrim') ||
           el.classList.contains('sidebar-header') ||
           el.classList.contains('inbox-title') ||
           el.classList.contains('settings-area')
@@ -2935,6 +3055,53 @@ const DragDrop = {
       }
     }
     return null;
+  },
+
+  _findFoldedWindow(x, y) {
+    const hits = document.elementsFromPoint(x, y);
+    for (let i = 0; i < hits.length; i++) {
+      const el = hits[i];
+      if (!el || el === document.body || el === document.documentElement) continue;
+      if (el.classList && el.classList.contains('column') && el.classList.contains('win')) {
+        return el.classList.contains('folded') ? el : null;
+      }
+      if (
+        el.tagName === 'HEADER' ||
+        (el.classList && (
+          el.classList.contains('sidebar') ||
+          el.classList.contains('sidebar-scrim') ||
+          el.classList.contains('modal-overlay') ||
+          el.classList.contains('stats-win') ||
+          el.classList.contains('bulk-bar') ||
+          el.classList.contains('popover-menu')
+        ))
+      ) {
+        return null;
+      }
+    }
+    return null;
+  },
+
+  _handleFoldedHover(s, x, y) {
+    const foldedWin = this._findFoldedWindow(x, y);
+    if (foldedWin === s.foldHoverWin) return;
+    if (s.foldHoverTimer) { clearTimeout(s.foldHoverTimer); s.foldHoverTimer = 0; }
+    if (s.foldHoverWin) s.foldHoverWin.classList.remove('drag-fold-hover');
+    s.foldHoverWin = foldedWin;
+    if (!foldedWin) return;
+
+    foldedWin.classList.add('drag-fold-hover');
+    s.foldHoverTimer = setTimeout(() => {
+      s.foldHoverTimer = 0;
+      if (DragDrop._state !== s || !s.started || !foldedWin.isConnected || !foldedWin.classList.contains('folded')) return;
+      foldedWin.classList.remove('drag-fold-hover', 'folded');
+      const foldBtn = foldedWin.querySelector('.win-fold');
+      if (foldBtn) foldBtn.setAttribute('aria-expanded', 'true');
+      s.tempUnfolded.add(foldedWin);
+      s.foldHoverWin = null;
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
+      DragDrop.updateTarget(s.lastX, s.lastY);
+    }, DragDrop.FOLD_OPEN_MS);
   },
 
   updateTarget(x, y) {
@@ -2954,8 +3121,12 @@ const DragDrop = {
       s.targetContainer = null;
       s.nextCardEl = null;
       this.hideIndicator();
+      this._handleFoldedHover(s, x, y);
       return;
     }
+
+    if (s.foldHoverTimer) { clearTimeout(s.foldHoverTimer); s.foldHoverTimer = 0; }
+    if (s.foldHoverWin) { s.foldHoverWin.classList.remove('drag-fold-hover'); s.foldHoverWin = null; }
 
     target.classList.add('drag-over');
     if (targetWin) targetWin.classList.add('drag-over-win');
@@ -3140,23 +3311,52 @@ const DragDrop = {
   },
 
   _startAutoScroll() {
-    const tick = () => {
+    let lastTs = 0;
+    const canScroll = (el) => {
+      if (!el || el.scrollHeight <= el.clientHeight + 2) return false;
+      const oy = getComputedStyle(el).overflowY;
+      return oy === 'auto' || oy === 'scroll';
+    };
+    const pickScroller = (s) => {
+      const target = s.targetContainer;
+      if (canScroll(target)) return target;
+      if (target && target.id === 'col-Inbox') {
+        const ib = target.closest('.inbox-container');
+        if (canScroll(ib)) return ib;
+      }
+      const mobileDrawerOpen = window.matchMedia('(max-width: 520px)').matches &&
+        !(document.getElementById('sidebar') && document.getElementById('sidebar').classList.contains('collapsed'));
+      if (!mobileDrawerOpen) {
+        const board = document.getElementById('board');
+        if (canScroll(board)) return board;
+      }
+      return null;
+    };
+    const tick = (ts) => {
       const s = DragDrop._state;
       if (!s || !s.started) return;
-      const target = s.targetContainer;
-      if (target && target.scrollHeight > target.clientHeight + 2) {
-        const rect = target.getBoundingClientRect();
-        const zone = 34;
-        let dy = 0;
-        if (s.lastY < rect.top + zone) {
-          dy = -Math.ceil(((rect.top + zone - s.lastY) / zone) * 10);
-        } else if (s.lastY > rect.bottom - zone) {
-          dy = Math.ceil(((s.lastY - (rect.bottom - zone)) / zone) * 10);
+      if (!lastTs) lastTs = ts - 16;
+      const dt = Math.min(48, Math.max(8, ts - lastTs));
+      lastTs = ts;
+
+      const scroller = pickScroller(s);
+      if (scroller) {
+        const rect = scroller.getBoundingClientRect();
+        const topBound = Math.max(rect.top, 0);
+        const botBound = Math.min(rect.bottom, window.innerHeight);
+        const zone = s.isTouch ? 64 : 34;
+        const maxSpeed = s.isTouch ? 14 : 10;
+        let speed = 0;
+        if (s.lastY < topBound + zone) {
+          speed = -maxSpeed * Math.min(1, (topBound + zone - s.lastY) / zone);
+        } else if (s.lastY > botBound - zone) {
+          speed = maxSpeed * Math.min(1, (s.lastY - (botBound - zone)) / zone);
         }
+        const dy = speed ? Math.round(speed * dt / 16.7) : 0;
         if (dy !== 0) {
-          const prev = target.scrollTop;
-          target.scrollTop += dy;
-          if (target.scrollTop !== prev) {
+          const prev = scroller.scrollTop;
+          scroller.scrollTop += dy;
+          if (scroller.scrollTop !== prev) {
             DragDrop.updateTarget(s.lastX, s.lastY);
           }
         }
@@ -3167,14 +3367,26 @@ const DragDrop = {
   },
 
   onPointerUp(e) {
-    if (!e || e.button !== 0) { DragDrop.finish(false); return; }
     const s = DragDrop._state;
-    if (s && s.started) DragDrop.updateTarget(e.clientX, e.clientY);
+    if (!s) return;
+    if (s.isTouch) {
+      if (!e || e.pointerId !== s.pointerId) return;
+    } else if (!e || e.button !== 0) {
+      DragDrop.finish(false);
+      return;
+    }
+    if (s.started) {
+      DragDrop._handleMobileDrawerEdge(s, e.clientX, e.clientY);
+      DragDrop.updateTarget(e.clientX, e.clientY);
+    }
     DragDrop.finish(true);
   },
 
-  onPointerCancel() {
-    DragDrop.finish(false);
+  onPointerCancel(e) {
+    const s = DragDrop._state;
+    if (s && (!s.isTouch || !e || e.pointerId === s.pointerId)) {
+      DragDrop.finish(false);
+    }
   },
 
   onWindowBlur() {
@@ -3194,20 +3406,56 @@ const DragDrop = {
     if (!s) return;
     this._state = null;
 
+    if (s.holdTimer) clearTimeout(s.holdTimer);
+    if (s.inboxOpenTimer) clearTimeout(s.inboxOpenTimer);
+    if (s.drawerTransitionTimer) clearTimeout(s.drawerTransitionTimer);
+    if (s.foldHoverTimer) clearTimeout(s.foldHoverTimer);
+
     window.removeEventListener('pointermove', DragDrop.onPointerMove);
     window.removeEventListener('pointerup', DragDrop.onPointerUp);
     window.removeEventListener('pointercancel', DragDrop.onPointerCancel);
     window.removeEventListener('blur', DragDrop.onWindowBlur);
     window.removeEventListener('keydown', DragDrop.onKeyDown, true);
+    window.removeEventListener('contextmenu', DragDrop.onContextMenu, true);
 
     if (s.scrollRaf) cancelAnimationFrame(s.scrollRaf);
     if (s.ghostWrap && s.ghostWrap.parentNode) s.ghostWrap.remove();
-    document.body.classList.remove('card-dragging');
+    if (s.foldHoverWin) s.foldHoverWin.classList.remove('drag-fold-hover');
+    document.body.classList.remove('card-dragging', 'mobile-inbox-edge-ready', 'mobile-inbox-edge-armed');
     this.clearAllHighlights();
-    if (s.cardEl) s.cardEl.classList.remove('card-drag-origin');
+    if (s.cardEl) s.cardEl.classList.remove('card-drag-origin', 'card-touch-pressing');
+
+    const droppedWin = (commit && s.started && s.targetContainer) ? s.targetContainer.closest('.column.win') : null;
+    if (s.tempUnfolded && s.tempUnfolded.size) {
+      s.tempUnfolded.forEach(win => {
+        if (!win || !win.isConnected) return;
+        const foldBtn = win.querySelector('.win-fold');
+        if (win === droppedWin) {
+          if (foldBtn) {
+            foldBtn.setAttribute('aria-expanded', 'true');
+            foldBtn.setAttribute('aria-label', 'Collapse window');
+            foldBtn.title = 'Collapse window';
+          }
+          if (Windows.flowMode()) Windows.setFold(win.dataset.colid, false);
+          else Windows.setDeskFold(win.dataset.colid, false);
+        } else {
+          win.classList.add('folded');
+          if (foldBtn) {
+            foldBtn.setAttribute('aria-expanded', 'false');
+            foldBtn.setAttribute('aria-label', 'Expand window');
+            foldBtn.title = 'Expand window';
+          }
+        }
+      });
+    }
+
+    if (s.autoOpenedDrawer) {
+      const targetCol = (commit && s.started && s.targetContainer) ? String(s.targetContainer.dataset.colid || '') : '';
+      if (targetCol !== 'Inbox') Actions.applySidebar(true, false);
+    }
 
     if (s.started) {
-      this._suppressClickUntil = Date.now() + 260;
+      this._suppressClickUntil = Date.now() + (s.isTouch ? 360 : 260);
     }
 
     if (!commit || !s.started || !s.targetContainer) return;

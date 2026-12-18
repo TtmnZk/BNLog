@@ -6291,3 +6291,57 @@ body.card-dragging * {
   border-left: 1.5px solid var(--drag-accent, var(--accent));
   border-right: 1.5px solid var(--drag-accent, var(--accent));
 }
+
+/* 移动端长按卡片反馈、触屏拖拽防误滚动、折叠列悬停展开与左侧 Inbox 唤出提示 */
+@media (pointer: coarse), (max-width: 720px) {
+  body:not(.view-only) .card,
+  body:not(.view-only) .card-bg-layer,
+  body:not(.view-only) .card-cover-img {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+.card.card-touch-pressing {
+  transform: scale(.985);
+  border-color: color-mix(in srgb, var(--drag-accent, var(--accent)) 72%, transparent);
+  transition: transform .22s var(--ease), border-color .22s var(--ease);
+}
+body.card-dragging,
+body.card-dragging #board,
+body.card-dragging .column-content,
+body.card-dragging .inbox-container {
+  touch-action: none !important;
+  overscroll-behavior: none;
+}
+.column.win.folded.drag-fold-hover {
+  border-color: var(--drag-accent, var(--accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--drag-accent, var(--accent)) 32%, transparent);
+}
+.column.win.folded.drag-fold-hover .column-header {
+  box-shadow: inset 6px 0 0 var(--accent);
+}
+@media (max-width: 520px) {
+  body.card-dragging.mobile-inbox-edge-ready::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 84px;
+    border-radius: 0 4px 4px 0;
+    background: color-mix(in srgb, var(--drag-accent, var(--accent)) 55%, transparent);
+    z-index: 9980;
+    pointer-events: none;
+    transition: width .15s var(--ease), background-color .15s var(--ease);
+  }
+  body.card-dragging.mobile-inbox-edge-armed::after {
+    width: 7px;
+    background: var(--drag-accent, var(--accent));
+  }
+  body.card-dragging.mobile-inbox-edge-ready #navToggle {
+    border-color: var(--drag-accent, var(--accent));
+    color: var(--drag-accent, var(--accent));
+  }
+}

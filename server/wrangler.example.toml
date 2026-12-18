@@ -34,7 +34,7 @@ crons = ["17 19 * * *"]
 # custom_domain = true
 
 [vars]
-BUILD = "2026-12-15.1"
+BUILD = "2026-12-18.1"
 PUBLIC_ORIGIN = "https://bnlog.example.com"
 CANONICAL_HOST = "bnlog.example.com"
 # Optional per-style default backgrounds (defaults to built-in CSS animations: anim:endfield / anim:classic)
